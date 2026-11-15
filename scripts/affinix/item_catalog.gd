@@ -1,13 +1,13 @@
 extends RefCounted
 const ICONS := {
-	"wood":preload("res://assets/affinix/item_wood.png"), "stone":preload("res://assets/affinix/item_stone.png"),
-	"branch":preload("res://assets/affinix/item_branch.png"), "leaves":preload("res://assets/affinix/item_leaves.png"),
-	"berry":preload("res://assets/affinix/item_berry.png"), "mushroom":preload("res://assets/affinix/item_mushroom.png"),
-	"herb":preload("res://assets/affinix/item_herb.png"), "fish":preload("res://assets/affinix/item_fish.png"),
-	"crystal":preload("res://assets/affinix/item_crystal.png"), "mineral":preload("res://assets/affinix/item_mineral.png"),
-	"meal":preload("res://assets/affinix/item_meal.png"), "axe":preload("res://assets/affinix/item_axe.png"),
-	"pickaxe":preload("res://assets/affinix/item_pickaxe.png"), "rod":preload("res://assets/affinix/item_rod.png"),
-	"lantern":preload("res://assets/affinix/item_lantern.png"), "backpack":preload("res://assets/affinix/item_backpack.png")}
+	"wood":preload("res://assets/affinix/moss/item_wood.png"), "stone":preload("res://assets/affinix/moss/item_stone.png"),
+	"branch":preload("res://assets/affinix/moss/item_branch.png"), "leaves":preload("res://assets/affinix/moss/item_leaves.png"),
+	"berry":preload("res://assets/affinix/moss/item_berry.png"), "mushroom":preload("res://assets/affinix/moss/item_mushroom.png"),
+	"herb":preload("res://assets/affinix/moss/item_herb.png"), "fish":preload("res://assets/affinix/moss/item_fish.png"),
+	"crystal":preload("res://assets/affinix/moss/item_crystal.png"), "mineral":preload("res://assets/affinix/moss/item_mineral.png"),
+	"meal":preload("res://assets/affinix/moss/item_meal.png"), "axe":preload("res://assets/affinix/moss/item_axe.png"),
+	"pickaxe":preload("res://assets/affinix/moss/item_pickaxe.png"), "rod":preload("res://assets/affinix/moss/item_rod.png"),
+	"lantern":preload("res://assets/affinix/moss/item_lantern.png"), "backpack":preload("res://assets/affinix/moss/item_backpack.png")}
 const FOOD := ["berry", "mushroom", "fish", "meal"]
 const DESCRIPTIONS := {
 	"wood":"A useful building material gathered from trees.", "stone":"A sturdy material for tools and shelter.",

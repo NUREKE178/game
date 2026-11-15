@@ -1,14 +1,26 @@
 extends Node2D
 ## Layered corner-autotiled terrain. Each layer uses the same four-corner atlas
 ## and matching Godot terrain metadata; shared vertex samples guarantee seams agree.
-const ATLAS = preload("res://assets/affinix/terrain_v2.png")
-const LAKE_ATLAS = preload("res://assets/affinix/lake_edges_v2.png")
+const Lake = preload("res://scripts/affinix/lake_shape.gd")
+const ATLAS = preload("res://assets/affinix/moss/terrain.png")
+const LAKE_ATLAS = preload("res://assets/affinix/moss/lake_edges.png")
 const CELL := 16
 const WIDTH := 120
 const HEIGHT := 80
-const LAYER_NAMES := ["Grass", "Autumn", "Village", "Cave", "Mountain", "Shore", "Dirt", "Water", "Stone"]
+const LAYER_NAMES := ["Grass", "Autumn", "Village", "Cave", "Mountain", "Shore", "Dirt", "Water", "Stone", "ForestFloor"]
 const BITS := [TileSet.CELL_NEIGHBOR_TOP_LEFT_CORNER, TileSet.CELL_NEIGHBOR_TOP_RIGHT_CORNER, TileSet.CELL_NEIGHBOR_BOTTOM_RIGHT_CORNER, TileSet.CELL_NEIGHBOR_BOTTOM_LEFT_CORNER]
+# Explicit landmark-to-landmark routes. The lake is skirted, never crossed.
+const ROUTES := [
+	[Vector2(0,350), Vector2(120,350), Vector2(200,340), Vector2(288,320), Vector2(410,335), Vector2(540,300), Vector2(690,310), Vector2(816,320)],
+	[Vector2(816,320), Vector2(813,380), Vector2(850,462), Vector2(965,482), Vector2(1105,470), Vector2(1190,416), Vector2(1190,342), Vector2(1310,320), Vector2(1450,302), Vector2(1600,325), Vector2(1760,310), Vector2(1920,350)],
+	[Vector2(288,320), Vector2(295,430), Vector2(355,510), Vector2(325,640), Vector2(305,755), Vector2(320,880), Vector2(315,960), Vector2(285,1100), Vector2(320,1280)],
+	[Vector2(0,990), Vector2(140,970), Vector2(315,960), Vector2(470,935), Vector2(620,960), Vector2(780,970), Vector2(950,950), Vector2(1100,975), Vector2(1280,945), Vector2(1440,950), Vector2(1600,960), Vector2(1760,980), Vector2(1920,955)],
+	[Vector2(965,482), Vector2(930,600), Vector2(970,735), Vector2(950,855), Vector2(950,950), Vector2(975,1090), Vector2(945,1280)],
+	[Vector2(1600,0), Vector2(1580,150), Vector2(1600,325), Vector2(1570,460), Vector2(1610,620), Vector2(1585,780), Vector2(1600,960), Vector2(1580,1100), Vector2(1620,1280)]
+]
+
 var layers: Array[TileMapLayer] = []
+var vertex_cache: Array[PackedByteArray] = []
 var tileset: TileSet
 var elapsed := 0.0
 var ripple_refresh := 0.0
@@ -18,6 +30,7 @@ var water_detail: TileMapLayer
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_build_tileset()
+	_cache_vertices()
 	for row in range(LAYER_NAMES.size()):
 		var layer := TileMapLayer.new()
 		layer.name = LAYER_NAMES[row]
@@ -89,7 +102,7 @@ func _lake_mask(x: int, y: int, radius: float) -> int:
 	var result := 0
 	for i in range(4):
 		var p: Vector2 = corners[i] * 4.0
-		if Vector2((p.x - 992) / 160.0, (p.y - 320) / 128.0).length() < radius:
+		if Lake.normalized_distance(p) < radius:
 			result |= 1 << i
 	return result
 
@@ -122,39 +135,61 @@ func _bit_count(mask: int) -> int:
 			count += 1
 	return count
 
+func _cache_vertices() -> void:
+	# Adjacent cells share corners. Sample once rather than repeating route and
+	# biome calculations four times per cell, keeping world startup responsive.
+	vertex_cache.clear()
+	for row in range(LAYER_NAMES.size()):
+		var values := PackedByteArray()
+		values.resize((WIDTH + 1) * (HEIGHT + 1))
+		if row > 0:
+			for y in range(HEIGHT + 1):
+				for x in range(WIDTH + 1):
+					values[y * (WIDTH + 1) + x] = 1 if _terrain_at(row, Vector2(x * CELL, y * CELL)) else 0
+		vertex_cache.append(values)
+
 func _mask(row: int, x: int, y: int) -> int:
 	var result := 0
-	var corners := [Vector2(x, y), Vector2(x + 1, y), Vector2(x + 1, y + 1), Vector2(x, y + 1)]
+	var corners := [Vector2i(x, y), Vector2i(x + 1, y), Vector2i(x + 1, y + 1), Vector2i(x, y + 1)]
 	for i in range(4):
-		if _terrain_at(row, corners[i] * CELL):
+		var c: Vector2i = corners[i]
+		var filled := false
+		if vertex_cache.size() == LAYER_NAMES.size() and c.x >= 0 and c.x <= WIDTH and c.y >= 0 and c.y <= HEIGHT:
+			filled = vertex_cache[row][c.y * (WIDTH + 1) + c.x] != 0
+		else:
+			filled = _terrain_at(row, Vector2(c) * CELL)
+		if filled:
 			result |= 1 << i
 	return result
 
 func _terrain_at(row: int, p: Vector2) -> bool:
 	# Broad bands follow the original region layout but meander at their edges.
-	var x1 := 640.0 + sin(p.y / 91.0) * 16.0
-	var x2 := 1280.0 + sin(p.y / 105.0 + 1.2) * 17.0
-	var y1 := 640.0 + sin(p.x / 115.0) * 17.0
-	var lake := Vector2((p.x - 992.0) / 160.0, (p.y - 320.0) / 128.0).length()
+	var x1 := 640.0 + sin(p.y / 100.0) * 52.0 + sin(p.y / 47.0) * 14.0
+	var x2 := 1280.0 + sin(p.y / 110.0 + 1.2) * 57.0 + sin(p.y / 53.0) * 15.0
+	var y1 := 640.0 + sin(p.x / 130.0) * 46.0 + sin(p.x / 57.0) * 14.0
+	var lake := Lake.normalized_distance(p)
 	match row:
 		1: return p.x >= x2 and p.y < y1
 		2: return p.x < x1 and p.y >= y1
 		3: return p.x >= x1 and p.x < x2 and p.y >= y1
 		4: return p.x >= x2 and p.y >= y1
 		5: return lake < 1.16
-		6:
-			var horiz1 := absf(p.y - (320.0 + 9.0 * sin(p.x / 140.0))) < 18.0
-			var horiz2 := absf(p.y - (960.0 + 9.0 * sin(p.x / 125.0 + 1.0))) < 18.0
-			var vert1 := absf(p.x - (320.0 + 8.0 * sin(p.y / 120.0))) < 17.0
-			var vert2 := absf(p.x - (960.0 + 8.0 * sin(p.y / 130.0))) < 17.0
-			var vert3 := absf(p.x - (1600.0 + 8.0 * sin(p.y / 110.0))) < 17.0
-			var patch := false
-			for center in [Vector2(230,430), Vector2(480,160), Vector2(510,510), Vector2(1420,480), Vector2(330,850), Vector2(1650,1080)]:
-				var d: Vector2 = (p - center) / Vector2(35.0, 24.0)
-				if d.length_squared() < 1.0:
-					patch = true
-					break
-			return (horiz1 or horiz2 or vert1 or vert2 or vert3 or patch) and lake >= 1.16
+		6: return lake >= 1.16 and (_near_path(p) or p.distance_to(Vector2(288, 320)) < 35.0)
 		7: return lake < 1.0
 		8: return p.x > x2 and p.y > y1 and sin(p.x / 47.0) + cos(p.y / 61.0) > 1.2
+		9:
+			var shade := sin(p.x / 82.0) + cos(p.y / 91.0) + 0.5 * sin((p.x + p.y) / 53.0)
+			return p.x < x1 and p.y < y1 and p.distance_to(Vector2(288, 288)) > 105.0 and lake > 1.2 and not _terrain_at(6, p) and shade > 0.65
+	return false
+
+func _near_path(p: Vector2) -> bool:
+	for route in ROUTES:
+		for i in range(route.size() - 1):
+			var a: Vector2 = route[i]
+			var b: Vector2 = route[i + 1]
+			# Cheap rejection matters: the sampler runs at every shared tile corner.
+			if p.x < minf(a.x, b.x) - 19.0 or p.x > maxf(a.x, b.x) + 19.0 or p.y < minf(a.y, b.y) - 19.0 or p.y > maxf(a.y, b.y) + 19.0:
+				continue
+			if p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < 19.0 * 19.0:
+				return true
 	return false

@@ -18,14 +18,14 @@ func setup(owner_hud, id: String, index: int, slot_mode: String) -> void:
 	focus_mode = Control.FOCUS_ALL
 	icon_view = TextureRect.new()
 	icon_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon_view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	icon_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon_view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	icon_view.offset_left = 10
-	icon_view.offset_top = 7
-	icon_view.offset_right = -10
-	icon_view.offset_bottom = -9
+	icon_view.offset_left = 13
+	icon_view.offset_top = 12
+	icon_view.offset_right = -13
+	icon_view.offset_bottom = -14
 	add_child(icon_view)
 	key_label = Label.new()
 	key_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -80,6 +80,7 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 		return null
 	var preview := TextureRect.new()
 	preview.texture = Catalog.ICONS.get(item_id)
+	preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	preview.custom_minimum_size = Vector2(40, 40)
 	set_drag_preview(preview)

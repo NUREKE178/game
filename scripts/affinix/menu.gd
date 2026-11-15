@@ -1,6 +1,6 @@
 extends Control
 const STYLE = preload("res://scripts/affinix/styles.gd")
-const BACK = preload("res://assets/affinix/title.png")
+const BACK = preload("res://assets/affinix/moss/title.png")
 var status: Label
 var confirm := false
 var new_button: Button
@@ -9,6 +9,7 @@ func _ready() -> void:
 	get_tree().paused = false
 	var back := TextureRect.new()
 	back.texture = BACK
+	back.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

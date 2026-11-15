@@ -1,25 +1,25 @@
 extends Node2D
 ## One grounded drawable per object so the scene tree can y-sort against Chill Boy.
-const TREE = preload("res://assets/affinix/tree.png")
-const PINE = preload("res://assets/affinix/pine.png")
-const PINE_SMALL = preload("res://assets/affinix/pine_small.png")
-const TREE_SMALL = preload("res://assets/affinix/tree_small.png")
-const GOLD = preload("res://assets/affinix/golden_tree.png")
+const TREE = preload("res://assets/affinix/moss/tree.png")
+const PINE = preload("res://assets/affinix/moss/pine.png")
+const PINE_SMALL = preload("res://assets/affinix/moss/pine_small.png")
+const TREE_SMALL = preload("res://assets/affinix/moss/tree_small.png")
+const GOLD = preload("res://assets/affinix/moss/golden_tree.png")
 const CABIN = preload("res://assets/affinix/cabin.png")
-const ROCK = preload("res://assets/affinix/rock.png")
-const BERRY = preload("res://assets/affinix/berry_bush.png")
-const MUSHROOM = preload("res://assets/affinix/mushroom.png")
+const ROCK = preload("res://assets/affinix/moss/rock.png")
+const BERRY = preload("res://assets/affinix/moss/berry_bush.png")
+const MUSHROOM = preload("res://assets/affinix/moss/mushroom.png")
 const NPC = preload("res://assets/affinix/npc.png")
 const FIRE = preload("res://assets/affinix/campfire.png")
 const CHEST = preload("res://assets/affinix/chest.png")
 const RABBIT = preload("res://assets/affinix/rabbit.png")
 const FOX = preload("res://assets/affinix/fox.png")
 const BIRD = preload("res://assets/affinix/bird.png")
-const LOG = preload("res://assets/affinix/fallen_log.png")
-const HERB = preload("res://assets/affinix/herb.png")
-const LEAVES = preload("res://assets/affinix/leaf_pile.png")
-const REEDS = [preload("res://assets/affinix/reeds_0.png"), preload("res://assets/affinix/reeds_1.png"), preload("res://assets/affinix/reeds_2.png")]
-const FLOWERS = [preload("res://assets/affinix/wildflower_cream.png"), preload("res://assets/affinix/wildflower_pink.png"), preload("res://assets/affinix/wildflower_blue.png"), preload("res://assets/affinix/grass_tuft.png")]
+const LOG = preload("res://assets/affinix/moss/fallen_log.png")
+const HERB = preload("res://assets/affinix/moss/herb.png")
+const LEAVES = preload("res://assets/affinix/moss/leaf_pile.png")
+const REEDS = [preload("res://assets/affinix/moss/reeds_0.png"), preload("res://assets/affinix/moss/reeds_1.png"), preload("res://assets/affinix/moss/reeds_2.png")]
+const FLOWERS = [preload("res://assets/affinix/moss/wildflower_cream.png"), preload("res://assets/affinix/moss/wildflower_pink.png"), preload("res://assets/affinix/moss/wildflower_blue.png"), preload("res://assets/affinix/moss/grass_tuft.png")]
 var info: Dictionary = {}
 var map
 var animation_time := 0.0
@@ -38,7 +38,7 @@ func setup(source: Dictionary, parent_world, building: bool = false, animal: boo
 	variant = absi(hash(str(info.get("id", position)))) % 4
 
 func _ready() -> void:
-	set_process(is_animal or info.get("kind", "") in ["tree", "flower", "reed"])
+	set_process(is_animal)
 	if is_building and info.get("id", "") in ["campfire", "lamp"]:
 		_add_light()
 
@@ -69,8 +69,6 @@ func _process(delta: float) -> void:
 		if is_instance_valid(map.hero) and desired.distance_to(map.hero.position) < 40:
 			desired += (desired - map.hero.position).normalized() * 10
 		position = desired
-	if info.get("kind", "") in ["tree", "flower", "reed"]:
-		rotation = sin(animation_time * 0.8 + variant * 2.0) * (0.009 if info.get("kind", "") == "tree" else 0.025)
 
 func _draw() -> void:
 	var kind: String = str(info.get("kind", info.get("id", "")))
@@ -82,7 +80,7 @@ func _draw() -> void:
 		_draw_building(kind)
 		return
 	if kind in ["tree", "stone", "berry", "npc", "home", "mineral", "crystal"]:
-		draw_set_transform(Vector2(0, 1), 0, Vector2(1.5, 0.4))
+		draw_set_transform(Vector2(2, 2), 0, Vector2(1.5, 0.4))
 		draw_circle(Vector2.ZERO, 7.0, Color(0.09, 0.13, 0.10, 0.24))
 		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	match kind:
@@ -104,6 +102,8 @@ func _draw() -> void:
 		"note", "board", "treasure": draw_texture_rect(CHEST, Rect2(-12,-16,24,18), false)
 		"reed": draw_texture_rect(REEDS[variant % 3], Rect2(-8,-19,16,20), false)
 		"flower": draw_texture_rect(FLOWERS[variant], Rect2(-8,-15,16,18), false)
+		"story_log": draw_texture_rect(LOG, Rect2(-8,-12,16,16), false)
+		"story_stone": draw_texture_rect(ROCK, Rect2(-12,-15,24,18), false)
 
 func _draw_building(kind: String) -> void:
 	match kind:

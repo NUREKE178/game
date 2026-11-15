@@ -1,6 +1,7 @@
 extends Node2D
 const Visual = preload("res://scripts/affinix/world_visual.gd")
 const Terrain = preload("res://scripts/affinix/terrain.gd")
+const Lake = preload("res://scripts/affinix/lake_shape.gd")
 ## Six fixed regions with authored landmarks and deterministic resource placement.
 const CELL := 16
 const WIDTH := 120
@@ -29,8 +30,7 @@ func region(pos: Vector2) -> String:
 	return REGIONS[col + row * 3]
 
 func is_water(pos: Vector2) -> bool:
-	var p := Vector2((pos.x / CELL - 62.0) / 10.0, (pos.y / CELL - 20.0) / 8.0)
-	return p.length_squared() < 1.0
+	return Lake.normalized_distance(pos) < 1.0
 
 func add_obj(id: String, kind: String, x: float, y: float) -> void:
 	objects.append({"id":id, "kind":kind, "pos":Vector2(x * CELL, y * CELL)})
@@ -52,7 +52,9 @@ func build_map() -> void:
 			if rng.randf() > 0.36 or abs(y - 20) < 2 or abs(y - 60) < 2 or abs(x - 20) < 2 or abs(x - 60) < 2 or abs(x - 100) < 2:
 				continue
 			var p := Vector2(x * CELL, y * CELL)
-			if is_water(p):
+			# Keep the original RNG sequence and ID-to-kind mapping across versions.
+			var old_water := Vector2((p.x / CELL - 62.0) / 10.0, (p.y / CELL - 20.0) / 8.0)
+			if old_water.length_squared() < 1.0:
 				continue
 			var near_landmark := false
 			for o in objects:
@@ -79,13 +81,41 @@ func build_map() -> void:
 			elif roll < 0.63:
 				kind = "herb"
 			add_obj("cell_%d_%d" % [x, y], kind, x, y)
-	# Move after distribution so existing procedural IDs and kinds stay unchanged.
+	# Pull the existing stable resource IDs gently toward authored groves, without
+	# moving landmarks or creating new blocking collisions. Original IDs/kinds are
+	# deliberately retained so depletion and quest progress remain compatible.
+	var groves := [Vector2(120,120), Vector2(460,125), Vector2(110,520), Vector2(520,505),
+		Vector2(740,125), Vector2(1220,125), Vector2(750,545), Vector2(1200,545),
+		Vector2(1370,130), Vector2(1800,135), Vector2(1410,520), Vector2(1810,515),
+		Vector2(125,740), Vector2(500,750), Vector2(120,1150), Vector2(500,1140),
+		Vector2(720,730), Vector2(1200,750), Vector2(720,1150), Vector2(1200,1140),
+		Vector2(1390,750), Vector2(1810,730), Vector2(1400,1150), Vector2(1810,1150)]
 	for o in objects:
-		if str(o["id"]).begins_with("cell_"):
-			var cell: Vector2 = o["pos"] / CELL
-			var jx := float(posmod(int(cell.x) * 19 + int(cell.y) * 7, 7)) - 3.0
-			var jy := float(posmod(int(cell.x) * 11 + int(cell.y) * 13, 7)) - 3.0
-			o["pos"] += Vector2(jx, jy)
+		if not str(o["id"]).begins_with("cell_"):
+			continue
+		var original: Vector2 = o["pos"]
+		var cell: Vector2 = original / CELL
+		if int(AffState.data.get("world_layout", 1)) < 2:
+			# This is exactly the position formula used by pre-overhaul saves.
+			o["pos"] += Vector2(float(posmod(int(cell.x) * 19 + int(cell.y) * 7, 7)) - 3.0, float(posmod(int(cell.x) * 11 + int(cell.y) * 13, 7)) - 3.0)
+			continue
+		var closest: Vector2 = groves[0]
+		for grove in groves:
+			if original.distance_squared_to(grove) < original.distance_squared_to(closest):
+				closest = grove
+		var jitter := Vector2(float(posmod(int(cell.x) * 19 + int(cell.y) * 7, 9)) - 4.0, float(posmod(int(cell.x) * 11 + int(cell.y) * 13, 9)) - 4.0)
+		var delta := (closest - original).limit_length(34.0) + jitter
+		var candidate := original + delta
+		var allowed: bool = region(candidate) == region(original) and Lake.normalized_distance(candidate) > 1.22 and not get_node("Terrain")._terrain_at(6, candidate)
+		if allowed:
+			for other in objects:
+				if other != o and candidate.distance_to(other["pos"]) < 30.0:
+					allowed = false
+					break
+		o["pos"] = candidate if allowed else original + jitter
+		if Lake.normalized_distance(o["pos"]) < 1.10:
+			var v: Vector2 = (o["pos"] - Lake.CENTER) / Lake.RADII
+			o["pos"] = Lake.point(v.angle(), 1.18).round()
 	add_obj("hidden_cache_1", "treasure", 11, 68)
 	add_obj("hidden_cache_2", "treasure", 109, 25)
 	for i in range(12):
@@ -97,16 +127,12 @@ func _build_collision() -> void:
 	body.collision_layer = 1
 	body.collision_mask = 0
 	add_child(body)
-	# A convex ellipse follows the lake instead of stair-stepped collision rectangles.
-	var water_shape := ConvexPolygonShape2D.new()
+	# Concave static polygon uses the same contour as terrain and build checks.
+	var water_collision := CollisionPolygon2D.new()
 	var points := PackedVector2Array()
-	for i in range(64):
-		var angle := TAU * float(i) / 64.0
-		points.append(Vector2(cos(angle) * 160.0, sin(angle) * 128.0))
-	water_shape.points = points
-	var water_collision := CollisionShape2D.new()
-	water_collision.position = Vector2(992, 320)
-	water_collision.shape = water_shape
+	for i in range(96):
+		points.append(Lake.point(TAU * float(i) / 96.0))
+	water_collision.polygon = points
 	body.add_child(water_collision)
 	for o in objects:
 		if o["kind"] != "tree":
@@ -161,32 +187,59 @@ func attach_visuals(root: Node2D) -> void:
 		sprite.setup(o, self)
 		root.add_child(sprite)
 		visuals[o["id"]] = sprite
-	# Small decorative plants are deliberately non-interactive, not invisible resources.
-	for i in range(200):
-		var x := 22 + posmod(i * 137 + i * i * 17, 1870)
-		var y := 22 + posmod(i * 211 + i * i * 7, 1230)
-		var p := Vector2(x, y)
-		if is_water(p):
-			continue
-		var flower := Visual.new()
-		flower.setup({"id": "flower_%d" % i, "kind": "flower", "pos": p}, self)
-		root.add_child(flower)
-	for i in range(24):
-		var angle := TAU * float(i) / 24.0
-		var p := Vector2(992 + cos(angle) * 173, 320 + sin(angle) * 139)
-		if p.distance_to(Vector2(816, 320)) < 40:
-			continue
+	# Hand-composed beds: small uneven clusters, leaving paths and clearings legible.
+	var beds := [Vector2(196,260), Vector2(395,365), Vector2(120,535), Vector2(495,125),
+		Vector2(745,170), Vector2(805,420), Vector2(1192,414), Vector2(1160,137),
+		Vector2(1380,245), Vector2(1760,150), Vector2(1460,525), Vector2(1830,465),
+		Vector2(112,740), Vector2(417,833), Vector2(520,1120), Vector2(128,1125),
+		Vector2(730,780), Vector2(1160,775), Vector2(735,1130), Vector2(1180,1140),
+		Vector2(1390,770), Vector2(1780,800), Vector2(1430,1140), Vector2(1810,1100)]
+	var offsets := [Vector2(-7,3), Vector2(4,-4), Vector2(12,5)]
+	for i in range(beds.size()):
+		for j in range(offsets.size()):
+			var p: Vector2 = beds[i] + offsets[j]
+			if is_water(p):
+				continue
+			var flower := Visual.new()
+			flower.setup({"id":"bed_%d_%d" % [i,j], "kind":"flower", "pos":p}, self)
+			root.add_child(flower)
+	# Irregular, clustered shoreline groups, with an open approach at the west.
+	var reed_angles := [0.16,0.24,0.31,0.85,0.92,1.02,1.80,1.87,1.95,4.15,4.22,4.30,5.02,5.10,5.82,5.92]
+	for i in range(reed_angles.size()):
 		var reed := Visual.new()
-		reed.setup({"id":"reed_%d" % i, "kind":"reed", "pos":p}, self)
+		reed.setup({"id":"reed_%d" % i, "kind":"reed", "pos":Lake.point(reed_angles[i], 1.10)}, self)
 		root.add_child(reed)
-	for i in range(7):
-		var angle := TAU * (float(i) + 0.5) / 7.0
-		var p := Vector2(992 + cos(angle) * 180, 320 + sin(angle) * 148)
-		if p.distance_to(Vector2(816, 320)) < 40:
-			continue
+	for i in range(9):
+		var angle: float = [0.54,0.61,1.47,1.56,2.22,3.85,4.73,5.31,5.39][i]
 		var shore_rock := Visual.new()
-		shore_rock.setup({"id":"shore_rock_%d" % i, "kind":"stone", "pos":p}, self)
+		shore_rock.setup({"id":"shore_rock_%d" % i, "kind":"story_stone", "pos":Lake.point(angle, 1.15)}, self)
 		root.add_child(shore_rock)
+	# A silent, abandoned shore rest: cold stone ring and logs, no free buildable fire.
+	for entry in [["story_stone",Vector2(818,421)], ["story_stone",Vector2(837,421)],
+		["story_log",Vector2(809,438)], ["story_log",Vector2(845,437)]]:
+		var detail := Visual.new()
+		detail.setup({"id":"shore_camp_%d" % root.get_child_count(), "kind":entry[0], "pos":entry[1]}, self)
+		root.add_child(detail)
+	# Fallen wood at selected old groves across the map, not as free pickups.
+	var log_targets := [Vector2(120,120),Vector2(460,125),Vector2(110,520),Vector2(750,125),
+		Vector2(1200,545),Vector2(1410,520),Vector2(120,740),Vector2(500,1140),
+		Vector2(720,750),Vector2(1200,1140),Vector2(1390,750),Vector2(1810,1150)]
+	var used_trees: Dictionary = {}
+	for target in log_targets:
+		var chosen: Dictionary = {}
+		var best := 150.0
+		for o in objects:
+			if o["kind"] != "tree" or used_trees.has(o["id"]):
+				continue
+			var distance: float = target.distance_to(o["pos"])
+			if distance < best:
+				chosen = o
+				best = distance
+		if not chosen.is_empty():
+			used_trees[chosen["id"]] = true
+			var log := Visual.new()
+			log.setup({"id":"old_log_" + str(chosen["id"]), "kind":"story_log", "pos":chosen["pos"] + Vector2(22, 8)}, self)
+			root.add_child(log)
 	for data in animals:
 		var animal := Visual.new()
 		animal.setup(data, self, false, true)

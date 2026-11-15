@@ -1,6 +1,6 @@
 extends CharacterBody2D
 signal step_taken
-const ATLAS = preload("res://assets/affinix/chill_boy_illustrated.png")
+const ATLAS = preload("res://assets/affinix/moss/chill_boy.png")
 var input_enabled := true
 var facing := 0
 var animation_time := 0.0
@@ -27,8 +27,7 @@ func _ready() -> void:
 	character_sprite.region_enabled = true
 	character_sprite.centered = false
 	character_sprite.position = Vector2(-16, -40)
-	character_sprite.scale = Vector2(1.0 / 3.0, 1.0 / 3.0)
-	character_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	character_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	character_sprite.region_rect = animation_source_rect()
 	add_child(character_sprite)
 	var shape := CircleShape2D.new()
@@ -123,9 +122,9 @@ func animation_source_rect() -> Rect2:
 		frame = int(animation_time * (3.0 if anim_state == "fish" else 1.2)) % 8
 	else:
 		frame = clampi(int((1.0 - action_timer / action_duration) * 8.0), 0, 7)
-	return Rect2(frame * 96, (state_index * 4 + facing) * 128, 96, 128)
+	return Rect2(frame * 32, (state_index * 4 + facing) * 43, 32, 43)
 
 func _draw() -> void:
-	draw_set_transform(Vector2(0, 1), 0, Vector2(1.0, 0.4))
+	draw_set_transform(Vector2(2, 2), 0, Vector2(1.0, 0.4))
 	draw_circle(Vector2.ZERO, 7.0, Color(0.08, 0.12, 0.09, 0.28))
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)

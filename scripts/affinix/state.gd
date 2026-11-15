@@ -71,7 +71,7 @@ func _action(name: String, codes: Array) -> void:
 
 func new_game() -> void:
 	can_save = true
-	data = {"version":1, "position":[288.0,320.0], "inventory":{"wood":0,"stone":0,"branch":2,"leaves":2,"berry":3,"mushroom":0,"herb":0,"fish":0,"crystal":0,"mineral":0,"meal":0}, "storage":{}, "health":100.0, "hunger":100.0, "energy":100.0, "temperature":100.0, "day":1, "minute":420.0, "weather":"Sunny", "flags":{}, "stats":{"wood":0,"stone":0}, "depleted":{}, "side":{}, "buildings":[], "quest":0}
+	data = {"version":1, "world_layout":2, "position":[288.0,320.0], "inventory":{"wood":0,"stone":0,"branch":2,"leaves":2,"berry":3,"mushroom":0,"herb":0,"fish":0,"crystal":0,"mineral":0,"meal":0}, "storage":{}, "health":100.0, "hunger":100.0, "energy":100.0, "temperature":100.0, "day":1, "minute":420.0, "weather":"Sunny", "flags":{}, "stats":{"wood":0,"stone":0}, "depleted":{}, "side":{}, "buildings":[], "quest":0}
 	changed.emit()
 
 func amount(item: String) -> int:

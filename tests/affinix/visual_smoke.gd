@@ -15,8 +15,8 @@ func _run() -> void:
 	root.add_child(scene)
 	await process_frame
 	var terrain: Node = scene.world.get_node("Terrain")
-	assert(terrain.layers.size() == 9)
-	assert(terrain.tileset.get_terrain_sets_count() == 9)
+	assert(terrain.layers.size() == 10)
+	assert(terrain.tileset.get_terrain_sets_count() == 10)
 	assert(terrain.layers[0].get_used_cells().size() == 120 * 80)
 	assert(terrain.water_detail.get_used_cells().size() > 1000)
 	assert(terrain.water_detail.tile_set.tile_size == Vector2i(4, 4))
@@ -29,14 +29,14 @@ func _run() -> void:
 			if mask > 0 and mask < 15:
 				transition_found = true
 	assert(transition_found)
-	assert(scene.player.ATLAS.get_size() == Vector2(768, 3584))
+	assert(scene.player.ATLAS.get_size() == Vector2(256, 1204))
 	for mode in scene.player.STATES:
 		for direction in range(4):
 			scene.player.anim_state = mode
 			scene.player.facing = direction
 			var rect: Rect2 = scene.player.animation_source_rect()
-			assert(rect.position.y == (scene.player.STATES.find(mode) * 4 + direction) * 128)
-			assert(rect.position.x >= 0 and rect.end.x <= 768 and rect.end.y <= 3584)
+			assert(rect.position.y == (scene.player.STATES.find(mode) * 4 + direction) * 43)
+			assert(rect.position.x >= 0 and rect.end.x <= 256 and rect.end.y <= 1204)
 	assert(scene.player.character_sprite is Sprite2D)
 	assert(scene.player.get_parent().y_sort_enabled)
 	assert(scene.hud.hotbar_buttons.size() == 8)

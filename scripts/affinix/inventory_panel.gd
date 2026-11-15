@@ -71,8 +71,8 @@ func _rebuild() -> void:
 	body.add_child(detail)
 	var image := TextureRect.new()
 	image.texture = Catalog.ICONS.get(selected_item)
-	image.custom_minimum_size = Vector2(76, 76)
-	image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	image.custom_minimum_size = Vector2(64, 64)
+	image.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	detail.add_child(image)
