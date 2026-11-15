@@ -29,14 +29,15 @@ func _run() -> void:
 			if mask > 0 and mask < 15:
 				transition_found = true
 	assert(transition_found)
-	assert(scene.player.ATLAS.get_size() == Vector2(192, 896))
+	assert(scene.player.ATLAS.get_size() == Vector2(768, 3584))
 	for mode in scene.player.STATES:
 		for direction in range(4):
 			scene.player.anim_state = mode
 			scene.player.facing = direction
 			var rect: Rect2 = scene.player.animation_source_rect()
-			assert(rect.position.y == (scene.player.STATES.find(mode) * 4 + direction) * 32)
-			assert(rect.position.x >= 0 and rect.end.x <= 192 and rect.end.y <= 896)
+			assert(rect.position.y == (scene.player.STATES.find(mode) * 4 + direction) * 128)
+			assert(rect.position.x >= 0 and rect.end.x <= 768 and rect.end.y <= 3584)
+	assert(scene.player.character_sprite is Sprite2D)
 	assert(scene.player.get_parent().y_sort_enabled)
 	assert(scene.hud.hotbar_buttons.size() == 8)
 	assert(root.get_visible_rect().size == Vector2(1280,720))

@@ -103,7 +103,7 @@ func _process(delta: float) -> void:
 	light_color = light_color.lerp(Color(1.0, 0.76, 0.59), dusk * 0.35)
 	if world.region(player.position) == "Secret Underground":
 		light_color = light_color.lerp(Color(0.65, 0.68, 0.76), 0.35)
-	if AffState.amount("lantern") > 0 or _near_lamp():
+	if AffState.is_equipped("lantern") or _near_lamp():
 		light_color = light_color.lerp(Color.WHITE, 0.15)
 	day_light.color = light_color
 	autosave_timer += delta
@@ -248,8 +248,8 @@ func _interact() -> void:
 			AffState.set_flag(str(selected["id"]))
 			hud.open_npc(str(selected["id"]))
 		"lake":
-			if AffState.amount("rod") <= 0:
-				hud.notify("Craft a fishing rod first.")
+			if not AffState.is_equipped("rod"):
+				hud.notify("Equip a fishing rod first.")
 			else:
 				hud.open_fishing()
 		"note":
@@ -278,9 +278,9 @@ func _gather(kind: String) -> void:
 	var count := 1
 	if kind == "tree":
 		item = "wood"
-		count = 3 if AffState.amount("axe") > 0 else 1
-	elif kind in ["mineral", "crystal"] and AffState.amount("pickaxe") <= 0:
-		hud.notify("You need a pickaxe to gather this.")
+		count = 3 if AffState.is_equipped("axe") else 1
+	elif kind in ["mineral", "crystal"] and not AffState.is_equipped("pickaxe"):
+		hud.notify("Equip a pickaxe to gather this.")
 		return
 	elif kind == "berry":
 		count = 2

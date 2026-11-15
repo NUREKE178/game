@@ -4,6 +4,8 @@ signal changed
 signal message(text: String)
 signal quest_completed(title: String)
 
+const DEFAULT_HOTBAR := ["wood", "stone", "axe", "pickaxe", "rod", "berry", "meal", "lantern"]
+const GEAR := ["axe", "pickaxe", "rod", "lantern", "backpack"]
 const SAVE_PATH := "user://affinix_save_v1.json"
 const ITEM_NAMES := {"wood":"Wood", "stone":"Stone", "branch":"Branches", "leaves":"Leaves", "berry":"Berries", "mushroom":"Mushrooms", "herb":"Herbs", "fish":"Fish", "crystal":"Crystals", "mineral":"Minerals", "meal":"Cooked meal", "axe":"Axe", "pickaxe":"Pickaxe", "rod":"Fishing rod", "lantern":"Lantern", "backpack":"Backpack"}
 const RECIPES := [
@@ -74,6 +76,40 @@ func new_game() -> void:
 
 func amount(item: String) -> int:
 	return maxi(0, int(data["inventory"].get(item, 0)))
+
+func hotbar_items() -> Array:
+	var slots = data.get("hotbar", DEFAULT_HOTBAR)
+	if not slots is Array or slots.size() != 8:
+		return DEFAULT_HOTBAR.duplicate()
+	var result: Array = []
+	for id in slots:
+		result.append(str(id) if ITEM_NAMES.has(str(id)) else "")
+	return result
+
+func set_hotbar_item(index: int, item: String, source_slot: int = -1) -> void:
+	if index < 0 or index >= 8 or (item != "" and not ITEM_NAMES.has(item)):
+		return
+	var slots := hotbar_items()
+	if source_slot >= 0 and source_slot < 8 and source_slot != index:
+		slots[source_slot] = slots[index]
+	slots[index] = item
+	data["hotbar"] = slots
+	changed.emit()
+
+func is_equipped(item: String) -> bool:
+	var equipped = data.get("equipment", {})
+	if not equipped is Dictionary:
+		equipped = {}
+	return item in GEAR and amount(item) > 0 and bool(equipped.get(item, true))
+
+func set_equipped(item: String, equipped: bool) -> void:
+	if item not in GEAR or amount(item) <= 0:
+		return
+	if not data.has("equipment") or not data["equipment"] is Dictionary:
+		data["equipment"] = {}
+	data["equipment"][item] = equipped
+	changed.emit()
+	message.emit(("Equipped " if equipped else "Unequipped ") + str(ITEM_NAMES[item]) + ".")
 
 func add_item(item: String, amount_to_add: int = 1) -> void:
 	data["inventory"][item] = amount(item) + amount_to_add

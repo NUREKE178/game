@@ -21,6 +21,7 @@ func _ready() -> void:
 	for row in range(LAYER_NAMES.size()):
 		var layer := TileMapLayer.new()
 		layer.name = LAYER_NAMES[row]
+		layer.navigation_enabled = false # These decorative tiles carry no navigation polygons.
 		layer.tile_set = tileset
 		layer.position = Vector2(8, 8)
 		add_child(layer)
@@ -66,11 +67,13 @@ func _build_lake_layers() -> void:
 				data.set_terrain_peering_bit(BITS[i], 0 if col & (1 << i) else -1)
 	shore_detail = TileMapLayer.new()
 	shore_detail.name = "ShoreDetail"
+	shore_detail.navigation_enabled = false
 	shore_detail.tile_set = lake_set
 	shore_detail.position = Vector2(2,2)
 	add_child(shore_detail)
 	water_detail = TileMapLayer.new()
 	water_detail.name = "LakeDetail"
+	water_detail.navigation_enabled = false
 	water_detail.tile_set = lake_set
 	water_detail.position = Vector2(2,2)
 	add_child(water_detail)

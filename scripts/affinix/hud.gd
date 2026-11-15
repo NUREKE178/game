@@ -1,5 +1,8 @@
 extends Control
 const STYLE = preload("res://scripts/affinix/styles.gd")
+const ItemSlot = preload("res://scripts/affinix/item_slot.gd")
+const Catalog = preload("res://scripts/affinix/item_catalog.gd")
+const InventoryPanel = preload("res://scripts/affinix/inventory_panel.gd")
 var game
 const ICONS := {
 	"health": preload("res://assets/affinix/icon_health.png"), "hunger": preload("res://assets/affinix/icon_hunger.png"),
@@ -10,9 +13,8 @@ const ICONS := {
 	"meal": preload("res://assets/affinix/icon_meal.png"), "lantern": preload("res://assets/affinix/icon_lantern.png"),
 	"Sunny": preload("res://assets/affinix/icon_sun.png"), "Rain": preload("res://assets/affinix/icon_rain_icon.png"),
 	"Fog": preload("res://assets/affinix/icon_fog_icon.png"), "Wind": preload("res://assets/affinix/icon_wind_icon.png")}
-const HOTBAR := ["wood", "stone", "axe", "pickaxe", "rod", "berry", "meal", "lantern"]
 var bars: Dictionary = {}
-var hotbar_buttons: Array[Button] = []
+var hotbar_buttons: Array[ItemSlot] = []
 var location: Label
 var weather_icon: TextureRect
 var selected_slot := 0
@@ -21,6 +23,7 @@ var prompt: Label
 var notice: Label
 var notice_timer := 0.0
 var notice_queue: Array[String] = []
+var inventory_panel: InventoryPanel
 var overlay: Control
 var box: VBoxContainer
 var fishing := false
@@ -92,34 +95,26 @@ func _build_hud() -> void:
 	title_row.add_child(location)
 	prompt = STYLE.label("", 16)
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	prompt.offset_left = -360
-	prompt.offset_right = 360
-	prompt.offset_top = -124
-	prompt.offset_bottom = -100
+	prompt.add_theme_font_size_override("font_size", 13)
+	prompt.size = Vector2(230, 24)
+	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(prompt)
+	var hotbar_frame := PanelContainer.new()
+	hotbar_frame.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	hotbar_frame.offset_left = -266
+	hotbar_frame.offset_right = 266
+	hotbar_frame.offset_top = -104
+	hotbar_frame.offset_bottom = -30
+	hotbar_frame.add_theme_stylebox_override("panel", _hud_style(Color(0.05,0.10,0.07,0.88), Color(0.48,0.58,0.44,0.65), 6))
+	hotbar_frame.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(hotbar_frame)
 	var slots := HBoxContainer.new()
-	slots.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	slots.offset_left = -241
-	slots.offset_right = 241
-	slots.offset_top = -87
-	slots.offset_bottom = -30
 	slots.add_theme_constant_override("separation", 5)
-	slots.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(slots)
-	for i in range(HOTBAR.size()):
-		var item: String = HOTBAR[i]
-		var button := Button.new()
-		button.custom_minimum_size = Vector2(55, 54)
-		button.icon = ICONS[item]
-		button.expand_icon = true
-		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		button.add_theme_font_override("font", STYLE.BOLD)
-		button.add_theme_font_size_override("font_size", 11)
-		button.add_theme_color_override("font_color", Color("#f3eedc"))
-		button.tooltip_text = "%d · %s. %s" % [i + 1, AffState.ITEM_NAMES[item], "Eat" if item in ["berry", "meal"] else "Tools work automatically when carried" if item in ["axe", "pickaxe", "rod", "lantern"] else "Open bag"]
-		var index := i
-		button.pressed.connect(func(): use_hotbar(index))
+	hotbar_frame.add_child(slots)
+	var items := AffState.hotbar_items()
+	for i in range(8):
+		var button := ItemSlot.new()
+		button.setup(self, str(items[i]), i, "hotbar")
 		slots.add_child(button)
 		hotbar_buttons.append(button)
 	_update_slot_styles()
@@ -141,31 +136,37 @@ func _build_hud() -> void:
 	notice.z_index = 30
 	add_child(notice)
 
+func style_item_slot(button: Button, selected: bool) -> void:
+	button.add_theme_stylebox_override("normal", _hud_style(Color(0.19,0.27,0.20,0.96) if selected else Color(0.10,0.16,0.12,0.90), Color("#eee0b2") if selected else Color("#637661"), 3))
+	button.add_theme_stylebox_override("hover", _hud_style(Color("#47644c"), Color("#e4d5a4"), 3))
+	button.add_theme_stylebox_override("pressed", _hud_style(Color("#344b39"), Color("#e4d5a4"), 3))
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+
 func _update_slot_styles() -> void:
 	for i in range(hotbar_buttons.size()):
-		var selected := i == selected_slot
-		var b := hotbar_buttons[i]
-		b.add_theme_stylebox_override("normal", _hud_style(Color(0.17,0.25,0.17,0.96) if selected else Color(0.07,0.13,0.10,0.86), Color("#e4d5a4") if selected else Color("#637661"), 3))
-		b.add_theme_stylebox_override("hover", _hud_style(Color("#47644c"), Color("#e4d5a4"), 3))
-		b.add_theme_stylebox_override("pressed", _hud_style(Color("#344b39"), Color("#e4d5a4"), 3))
-		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		style_item_slot(hotbar_buttons[i], i == selected_slot)
 
 func use_hotbar(index: int) -> void:
-	if game.paused or game.screen_open or game.placing >= 0 or index < 0 or index >= HOTBAR.size():
+	if game.paused or game.screen_open or game.placing >= 0 or index < 0 or index >= 8:
 		return
 	selected_slot = index
 	_update_slot_styles()
 	var button := hotbar_buttons[index]
 	button.modulate = Color(1.35, 1.35, 1.15)
 	create_tween().tween_property(button, "modulate", Color.WHITE, 0.20)
-	var item: String = HOTBAR[index]
-	if item in ["berry", "meal"]:
+	var item: String = str(AffState.hotbar_items()[index])
+	if item == "":
+		notify("Empty quick slot. Assign an item in your bag.")
+	elif item in Catalog.FOOD:
 		if AffState.amount(item) > 0:
 			AffState.eat(item)
 		else:
 			notify("No %s in your bag." % AffState.ITEM_NAMES[item])
-	elif item in ["axe", "pickaxe", "rod", "lantern"]:
-		notify("%s works automatically when carried." % AffState.ITEM_NAMES[item] if AffState.amount(item) > 0 else "Craft a %s first." % AffState.ITEM_NAMES[item])
+	elif item in AffState.GEAR:
+		if AffState.amount(item) > 0:
+			AffState.set_equipped(item, not AffState.is_equipped(item))
+		else:
+			notify("Craft a %s first." % AffState.ITEM_NAMES[item])
 	else:
 		open_inventory()
 
@@ -284,32 +285,13 @@ func open_npc(id: String) -> void:
 
 func open_inventory() -> void:
 	_open("The bag")
-	_text("Food can be eaten here. Tools work automatically when carried.", 14)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(500, 330)
+	scroll.custom_minimum_size = Vector2(560, 420)
+	scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	box.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(list)
-	var inv: Dictionary = AffState.data["inventory"]
-	var found := false
-	for id in AffState.ITEM_NAMES:
-		var count := int(inv.get(id, 0))
-		if count <= 0:
-			continue
-		found = true
-		if id in ["berry", "mushroom", "fish", "meal"]:
-			var item_id: String = id
-			var button := Button.new()
-			button.text = "Eat %s  × %d" % [AffState.ITEM_NAMES[id], count]
-			button.tooltip_text = "Eat one to restore hunger."
-			STYLE.button(button)
-			button.pressed.connect(func(): AffState.eat(item_id); open_inventory())
-			list.add_child(button)
-		else:
-			list.add_child(STYLE.label("%s  × %d" % [AffState.ITEM_NAMES[id], count], 15))
-	if not found:
-		list.add_child(STYLE.label("Your bag is empty."))
+	inventory_panel = InventoryPanel.new()
+	inventory_panel.hud = self
+	scroll.add_child(inventory_panel)
 	_button("Close", close_screen)
 
 func open_tent() -> void:
@@ -486,8 +468,10 @@ func refresh() -> void:
 	for id in bars:
 		bars[id].value = float(data[id])
 		bars[id].tooltip_text = "%s: %d / 100" % [id.capitalize(), int(data[id])]
+	var items := AffState.hotbar_items()
 	for i in range(hotbar_buttons.size()):
-		hotbar_buttons[i].text = "%d  ×%d" % [i + 1, AffState.amount(HOTBAR[i])]
+		hotbar_buttons[i].item_id = str(items[i])
+		hotbar_buttons[i].refresh_display()
 	if game.placing >= 0:
 		prompt.text = "Click or E: place   ·   R: rotate   ·   Esc: cancel"
 	elif game._near_building() >= 0:
@@ -509,6 +493,10 @@ func notify(text: String) -> void:
 	notice_timer = 2.5
 
 func _process(delta: float) -> void:
+	if is_instance_valid(game.player):
+		var screen_point: Vector2 = get_viewport().get_canvas_transform() * game.player.global_position
+		var bounds := get_viewport_rect().size
+		prompt.position = Vector2(clampf(screen_point.x - 115, 4, bounds.x - 234), clampf(screen_point.y - 104, 4, bounds.y - 28))
 	if fishing and is_instance_valid(fish_marker):
 		fishing_time += delta
 		fish_marker.value = (sin(fishing_time * 2.5) + 1.0) * 50.0
